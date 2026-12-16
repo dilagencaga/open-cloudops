@@ -33,6 +33,7 @@ sudo usermod -aG microk8s "$USER" || true
 sudo microk8s status --wait-ready
 sudo microk8s enable dns
 sudo microk8s enable hostpath-storage
+sudo microk8s enable rbac
 
 echo "[4/4] Verification:"
 lxc list
