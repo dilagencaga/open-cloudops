@@ -1,0 +1,50 @@
+targetNamespace: cloudops-demo
+
+serviceAccount:
+  create: true
+  name: open-cloudops-backend
+
+existingSecretName: open-cloudops-secrets
+lxdCertSecretName: ""
+
+backend:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/dilagencaga/open-cloudops-backend
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  port: 8000
+  env:
+    APP_ENV: production
+    LOG_LEVEL: INFO
+    KUBE_NAMESPACE: cloudops-demo
+    CLOUDOPS_ALLOWED_IMAGES: "nginx:1.27.3-alpine,nginx:1.27-alpine,hashicorp/http-echo:1.0.0"
+    CLOUDOPS_MAX_REPLICAS: "5"
+    LXD_API_URL: "https://127.0.0.1:8443"
+    LXD_PROJECT: default
+    LXD_VERIFY_TLS: "true"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+
+frontend:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/dilagencaga/open-cloudops-frontend
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  port: 8080
+  service:
+    type: ClusterIP
+    port: 80
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 150m
+      memory: 128Mi

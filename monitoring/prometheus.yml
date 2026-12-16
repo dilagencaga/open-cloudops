@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "open-cloudops-backend"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["open-cloudops-backend:8000"]
+        labels:
+          service: "open-cloudops-backend"
