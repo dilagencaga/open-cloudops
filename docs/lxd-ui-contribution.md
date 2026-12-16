@@ -5,7 +5,7 @@
 - **Status:** **Open (awaiting maintainer review)** *(not yet merged)*
 - **Related Issue:** https://github.com/canonical/lxd-ui/issues/1453 (*Search improvements*)
 - **Fork Branch:** https://github.com/dilagencaga/lxd-ui/tree/feat/profile-negated-search
-- **Commit:** `e625a32` (DCO `Signed-off-by` + GPG verified)
+- **Commit:** `e625a32` (DCO `Signed-off-by` + GPG verified; Canonical CLA signed)
 
 ## Summary of Change
 - Extracted a shared `matchesWithNegation` helper in `src/util/configQuery.tsx` (reused by both `instanceFilter.tsx` and `profileFilter.ts`) to avoid duplicating `!` negation logic.
