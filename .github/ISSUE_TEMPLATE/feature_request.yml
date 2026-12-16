@@ -1,0 +1,22 @@
+name: Feature Request
+description: Propose a focused improvement or capability
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Motivation
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Security / Scope Impact
+      description: Does this affect RBAC, namespace boundaries, or secret handling?
