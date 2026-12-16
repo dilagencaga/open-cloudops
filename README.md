@@ -1,49 +1,96 @@
 # Open CloudOps
 
-Open-source web control plane for inspecting LXD inventory and safely deploying, scaling, observing, and rolling back containerized workloads on MicroK8s (`cloudops-demo` namespace).
+Open-source web control plane for inspecting LXD instance inventory and safely deploying, scaling, observing, and rolling back containerized workloads on MicroK8s (`cloudops-demo` namespace).
 
-> **Project Status:** Active 12-day MVP build (`v0.1.0` in progress).
-
-## Architecture Overview
+## Architecture & Security Boundaries
 
 ```text
 Browser (React + TypeScript)
-  └──► FastAPI (/api/v1: auth, validation, RBAC boundary, audit)
-         ├──► LXD REST API (read-only instance inventory over TLS)
-         └──► Kubernetes API (scoped ServiceAccount in `cloudops-demo` namespace)
+  └──► FastAPI /api/v1 (Bearer auth, allowlist validation, log masking, audit, Prometheus /metrics)
+         ├──► LXD REST API (read-only instance inventory over mutual TLS)
+         └──► Kubernetes API (scoped ServiceAccount + namespaced Role in `cloudops-demo`)
 ```
 
-### Security Boundaries
-- The browser never receives Kubernetes tokens or LXD client certificates; all control-plane calls go through FastAPI.
-- Kubernetes permissions are restricted via namespaced `Role` / `RoleBinding` to `cloudops-demo`.
-- Deployments validate against an explicit image allowlist and replica cap.
+### Key Security Controls
+- **No Cluster Credentials in Browser:** The React frontend holds the operator Bearer token strictly in memory state (never in `localStorage`, `sessionStorage`, or bundled env vars) and never sees Kubernetes ServiceAccount tokens or LXD TLS certificates.
+- **Namespace Isolation ([ADR-002](docs/adr/ADR-002-namespace-isolation-and-rbac.md)):** Kubernetes permissions are enforced at the API server via namespaced `Role` / `RoleBinding` in `cloudops-demo`.
+- **Workload Allowlist & Ownership ([ADR-003](docs/adr/ADR-003-api-control-and-gitops-ownership.md)):** Deployments are validated against `CLOUDOPS_ALLOWED_IMAGES` and `CLOUDOPS_MAX_REPLICAS`; `DELETE` is permitted only for workloads labeled `app.kubernetes.io/managed-by: open-cloudops`.
+- **Hardened Containers:** Backend runs as non-root (`UID 10001`) with `readOnlyRootFilesystem: true`; frontend uses multi-stage build into `nginxinc/nginx-unprivileged` (`UID 101`) proxying `/api/`, `/healthz`, and `/readyz` on the same origin.
 
-## Repository Structure
+## Hardware & Environment Requirements
+- **Tested Workstation Baseline:** Ubuntu 24.04 LTS (native or WSL2 with `systemd=true`), 8 GB+ RAM allocated to Linux/VM, 20 GB+ free disk, MicroK8s `1.35/stable`, LXD `6/stable`, Docker Engine `29.x`, Python `3.12+`, Node `22+`.
+- **Non-KVM / WSL2 Architecture Note ([ADR-001](docs/adr/ADR-001-lxd-and-wsl2-runtime.md)):** On hosts without `/dev/kvm` (such as Windows 10 WSL2), MicroK8s runs directly on Ubuntu 24.04 and LXD manages system containers (`cloudops-node-01`) instead of nested KVM VMs. No application code changes are required to run LXD `--vm` instances on KVM-capable hosts.
 
-```text
-open-cloudops/
-├── backend/app/            # FastAPI control plane & LXD/K8s adapters
-├── frontend/src/           # Accessible React + TypeScript UI
-├── infrastructure/         # Host/WSL2/LXD/MicroK8s setup scripts & notes
-├── helm/open-cloudops/     # Helm chart for deploying the platform
-├── kubernetes/demo/        # Demo workload manifests (cloudops-demo)
-├── monitoring/             # Prometheus & Grafana dashboards
-├── tests/                  # Pytest, Playwright + axe-core, and k6 tests
-├── docs/adr/               # Architecture Decision Records (ADR-001..003+)
-├── .github/workflows/      # CI/CD pipelines (lint, test, Trivy, Gitleaks, GHCR)
-└── docker-compose.yml      # Local development composition
+## Quickstart
+
+### 1. Provision Ubuntu 24.04 Host Dependencies
+```bash
+bash infrastructure/setup-ubuntu.sh
 ```
 
-## Quickstart (Days 1–2 Infrastructure Ready)
-1. Provision an Ubuntu 24.04 environment (native Ubuntu with KVM, or Windows WSL2 Ubuntu 24.04 with `systemd=true`).
-   - **Architecture Note (Non-KVM / WSL2 Fallback):** On hosts without `/dev/kvm` (such as Windows 10 WSL2), MicroK8s runs directly on Ubuntu 24.04 and LXD manages system containers (`cloudops-node-01`) instead of nested KVM VMs. See [ADR-001](docs/adr/ADR-001-lxd-and-wsl2-runtime.md) and [`infrastructure/setup-ubuntu.sh`](infrastructure/setup-ubuntu.sh).
-2. Copy `.env.example` to `.env` and configure local endpoints and token.
-3. Run backend (`uvicorn app.main:app --reload`) and frontend (`npm run dev`).
+### 2. Apply Scoped Kubernetes Namespace & Demo Workload
+```bash
+microk8s kubectl apply -f kubernetes/demo/namespace.yaml
+microk8s kubectl apply -f kubernetes/demo/rbac.yaml
+microk8s kubectl apply -f kubernetes/demo/demo-deployment.yaml
+microk8s kubectl apply -f kubernetes/demo/demo-service.yaml
+```
 
-## Documentation & Governance
-- [Architecture Decisions](docs/adr/)
-- [Contributing](CONTRIBUTING.md)
-- [Security Policy](SECURITY.md)
-- [Code of Conduct](CODE_OF_CONDUCT.md)
-- [Changelog](CHANGELOG.md)
-- [License](LICENSE) (Apache-2.0)
+### 3. Run Backend & Frontend Locally
+1. Copy `.env.example` to `.env` and set `CLOUDOPS_API_TOKEN`, `KUBECONFIG_PATH`, and LXD TLS cert paths.
+2. Start FastAPI:
+   ```bash
+   cd backend
+   python3 -m venv .venv && source .venv/bin/activate
+   pip install -r requirements.txt
+   uvicorn app.main:app --reload --port 8000
+   ```
+3. Start React/Vite frontend:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+### 4. Deploy via Helm (`cloudops-system`)
+Keep secrets outside Git by creating `open-cloudops-secrets` in the cluster first:
+```bash
+microk8s kubectl create namespace cloudops-system
+microk8s kubectl -n cloudops-system create secret generic open-cloudops-secrets \
+  --from-literal=CLOUDOPS_API_TOKEN=replace-with-strong-token
+
+microk8s helm lint helm/open-cloudops
+microk8s helm upgrade --install open-cloudops helm/open-cloudops -n cloudops-system
+```
+
+## API Contract (`/api/v1`)
+
+| Method & Path | Purpose | Auth |
+|---|---|---|
+| `GET /healthz` | Liveness probe | Public |
+| `GET /readyz` | Readiness check (`kubernetes`, `lxd`) | Public |
+| `GET /metrics` | Prometheus metrics (`cloudops_http_*`) | Public |
+| `GET /api/v1/instances` | Read-only LXD instance inventory | Bearer |
+| `GET /api/v1/deployments` | List deployments in `cloudops-demo` | Bearer |
+| `POST /api/v1/deployments` | Create allowlisted deployment + Service (`201`) | Bearer |
+| `PATCH /api/v1/deployments/{name}/scale` | Scale replicas (`0..CLOUDOPS_MAX_REPLICAS`) | Bearer |
+| `GET /api/v1/deployments/{name}/logs` | Masked pod logs (`pod`, `tail_lines`) | Bearer |
+| `POST /api/v1/deployments/{name}/rollback` | Roll back to previous ReplicaSet (`409` if none) | Bearer |
+| `DELETE /api/v1/deployments/{name}` | Delete platform-managed workload (`204` / `403`) | Bearer |
+
+All error responses follow `{ "error": { "code", "message", "request_id" } }` without leaking stack traces or secrets.
+
+## Verification, Security & Benchmarks
+- **Testing, Accessibility & k6 Report:** [docs/testing-and-benchmarks.md](docs/testing-and-benchmarks.md)
+- **Security Scan Report (Trivy & RBAC):** [docs/security-report.md](docs/security-report.md)
+- **Observability Assets:** [monitoring/prometheus.yml](monitoring/prometheus.yml) and [monitoring/grafana-dashboard.json](monitoring/grafana-dashboard.json)
+- **Architecture Decision Records:** [ADR-001](docs/adr/ADR-001-lxd-and-wsl2-runtime.md), [ADR-002](docs/adr/ADR-002-namespace-isolation-and-rbac.md), [ADR-003](docs/adr/ADR-003-api-control-and-gitops-ownership.md)
+
+## Known Limitations & Roadmap
+- **Authentication:** `v0.1.0` uses a single server-validated Bearer token in memory; OIDC/RBAC multi-user login is planned post-MVP.
+- **Persistent Audit Log:** Audit events are currently emitted to structured backend logs; PostgreSQL persistence is deferred beyond `v0.1.0`.
+- **IaC / GitOps:** Terraform LXD provisioning, Ansible playbooks, and Argo CD platform sync are deferred beyond `v0.1.0` (see [ADR-003](docs/adr/ADR-003-api-control-and-gitops-ownership.md)).
+- **Upstream Contribution (`canonical/lxd-ui`):** Tracked in [docs/lxd-ui-contribution.md](docs/lxd-ui-contribution.md); no upstream PR has been submitted yet.
+
+## License
+Licensed under the [Apache License 2.0](LICENSE).
