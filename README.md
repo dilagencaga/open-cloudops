@@ -100,7 +100,7 @@ All error responses follow `{ "error": { "code", "message", "request_id" } }` wi
 - **Authentication:** `v0.1.0` uses a single server-validated Bearer token in memory; OIDC/RBAC multi-user login is planned post-MVP.
 - **Persistent Audit Log:** Audit events are currently emitted to structured backend logs; PostgreSQL persistence is deferred beyond `v0.1.0`.
 - **IaC / GitOps:** Terraform LXD provisioning, Ansible playbooks, and Argo CD platform sync are deferred beyond `v0.1.0` (see [ADR-003](docs/adr/ADR-003-api-control-and-gitops-ownership.md)).
-- **Upstream Contribution (`canonical/lxd-ui`):** Tracked in [docs/lxd-ui-contribution.md](docs/lxd-ui-contribution.md); no upstream PR has been submitted yet.
+- **Upstream Contribution (`canonical/lxd-ui`):** Open PR https://github.com/canonical/lxd-ui/pull/2534 (status: **Open**, awaiting review; relates to `canonical/lxd-ui#1453`). Details in [docs/lxd-ui-contribution.md](docs/lxd-ui-contribution.md).
 
 ## License
 Licensed under the [Apache License 2.0](LICENSE).
