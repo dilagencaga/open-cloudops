@@ -1,0 +1,35 @@
+services:
+  open-cloudops-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: open-cloudops-backend
+    env_file:
+      - .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  open-cloudops-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: open-cloudops-frontend
+    depends_on:
+      open-cloudops-backend:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    security_opt:
+      - no-new-privileges:true
