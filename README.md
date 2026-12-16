@@ -2,6 +2,14 @@
 
 Open-source web control plane for inspecting LXD instance inventory and safely deploying, scaling, observing, and rolling back containerized workloads on MicroK8s (`cloudops-demo` namespace).
 
+## Screenshots
+
+### Health & In-Memory Operator Auth
+![Open CloudOps Health and Authentication](docs/screenshots/01-health-and-auth.png)
+
+### LXD Inventory, Scoped Kubernetes Workloads & Masked Logs
+![Open CloudOps Dashboard and Logs](docs/screenshots/02-dashboard-and-logs.png)
+
 ## Architecture & Security Boundaries
 
 ```text
@@ -83,6 +91,8 @@ All error responses follow `{ "error": { "code", "message", "request_id" } }` wi
 ## Verification, Security & Benchmarks
 - **Testing, Accessibility & k6 Report:** [docs/testing-and-benchmarks.md](docs/testing-and-benchmarks.md)
 - **Security Scan Report (Trivy & RBAC):** [docs/security-report.md](docs/security-report.md)
+- **Engineering Case Study:** [docs/technical-article.md](docs/technical-article.md)
+- **Demo Walkthrough & Interview Prep:** [docs/demo-guide.md](docs/demo-guide.md), [docs/interview-prep.md](docs/interview-prep.md)
 - **Observability Assets:** [monitoring/prometheus.yml](monitoring/prometheus.yml) and [monitoring/grafana-dashboard.json](monitoring/grafana-dashboard.json)
 - **Architecture Decision Records:** [ADR-001](docs/adr/ADR-001-lxd-and-wsl2-runtime.md), [ADR-002](docs/adr/ADR-002-namespace-isolation-and-rbac.md), [ADR-003](docs/adr/ADR-003-api-control-and-gitops-ownership.md)
 
