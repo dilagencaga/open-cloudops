@@ -2,7 +2,7 @@
 
 ## Submitted Pull Request
 - **Pull Request:** https://github.com/canonical/lxd-ui/pull/2534
-- **Status:** **Open (awaiting maintainer review)** *(not yet merged)*
+- **Status:** **Merged** into `canonical:main` on `2026-12-18` by `@edlerd` (`8f8b5bc`)
 - **Related Issue:** https://github.com/canonical/lxd-ui/issues/1453 (*Search improvements*)
 - **Fork Branch:** https://github.com/dilagencaga/lxd-ui/tree/feat/profile-negated-search
 - **Commit:** `e625a32` (DCO `Signed-off-by` + GPG verified; Canonical CLA signed)

@@ -3,7 +3,7 @@
 ## Project Links
 - **Repository:** https://github.com/dilagencaga/open-cloudops
 - **Release (`v0.1.0`):** https://github.com/dilagencaga/open-cloudops/releases/tag/v0.1.0
-- **Canonical LXD UI Contribution:** https://github.com/canonical/lxd-ui/pull/2534 *(Status: Open, awaiting review)*
+- **Canonical LXD UI Contribution:** https://github.com/canonical/lxd-ui/pull/2534 *(Status: Merged into `canonical:main` — `8f8b5bc`)*
 - **Architecture Decision Records:**
   - [ADR-001: LXD Inventory & WSL2 Runtime Fallback](adr/ADR-001-lxd-and-wsl2-runtime.md)
   - [ADR-002: Namespace Isolation & Scoped Kubernetes RBAC](adr/ADR-002-namespace-isolation-and-rbac.md)
