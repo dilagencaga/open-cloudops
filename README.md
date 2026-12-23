@@ -31,29 +31,35 @@ Browser (React + TypeScript)
 
 ## Quickstart
 
-### 1. Provision Ubuntu 24.04 Host Dependencies
+### Option A: 10-Second Sandbox Demo (Any OS with Docker, No LXD/MicroK8s Required)
+Evaluate the full UI and API contract (`Bearer` auth, allowlist validation, log masking, rollback, and ownership guards) using bounded in-memory demo adapters (`CLOUDOPS_DEMO_MODE=true`, disabled by default):
 ```bash
-bash infrastructure/setup-ubuntu.sh
+CLOUDOPS_API_TOKEN=replace-with-local-token docker compose -f docker-compose.demo.yml up --build
 ```
+Open `http://127.0.0.1:8080` in your browser and sign in with the token you provided.
 
-### 2. Apply Scoped Kubernetes Namespace & Demo Workload
+### Option B: Full Ubuntu 24.04 + LXD + MicroK8s Setup (Single Command)
+Review [`infrastructure/bootstrap.sh`](infrastructure/bootstrap.sh) and [`infrastructure/setup-ubuntu.sh`](infrastructure/setup-ubuntu.sh), then run:
 ```bash
-microk8s kubectl apply -f kubernetes/demo/namespace.yaml
-microk8s kubectl apply -f kubernetes/demo/rbac.yaml
-microk8s kubectl apply -f kubernetes/demo/demo-deployment.yaml
-microk8s kubectl apply -f kubernetes/demo/demo-service.yaml
+bash infrastructure/bootstrap.sh
 ```
+This installs LXD, MicroK8s, and Docker if needed, applies scoped `cloudops-demo` RBAC, configures loopback-only (`127.0.0.1:8443`) mutual-TLS LXD access, and generates `.env` with a per-host random `CLOUDOPS_API_TOKEN` (`chmod 600`).
 
-### 3. Run Backend & Frontend Locally
-1. Copy `.env.example` to `.env` and set `CLOUDOPS_API_TOKEN`, `KUBECONFIG_PATH`, and LXD TLS cert paths.
-2. Start FastAPI:
+### Manual / Local Dev Commands
+1. **Apply Kubernetes Namespace & Demo Workload:**
+   ```bash
+   microk8s kubectl apply -f kubernetes/demo/namespace.yaml
+   microk8s kubectl apply -f kubernetes/demo/rbac.yaml
+   microk8s kubectl apply -f kubernetes/demo/demo-deployment.yaml
+   microk8s kubectl apply -f kubernetes/demo/demo-service.yaml
+   ```
+2. **Run Backend & Frontend Locally:**
    ```bash
    cd backend
    python3 -m venv .venv && source .venv/bin/activate
    pip install -r requirements.txt
-   uvicorn app.main:app --reload --port 8000
+   uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
    ```
-3. Start React/Vite frontend:
    ```bash
    cd frontend
    npm install

@@ -15,9 +15,11 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Open CloudOps API"
-    app_version: str = "0.1.0"
+    app_version: str = "0.1.1"
     app_env: str = "development"
     log_level: str = "INFO"
+    cloudops_demo_mode: bool = False
+    cloudops_demo_max_deployments: int = 15
 
     cloudops_api_token: str = ""
 

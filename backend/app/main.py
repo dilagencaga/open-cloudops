@@ -6,6 +6,7 @@ from fastapi import Depends, FastAPI, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
+from app.adapters.demo import DemoKubernetesAdapter, DemoLXDAdapter
 from app.adapters.k8s import KubernetesAdapter
 from app.adapters.lxd import LXDAdapter
 from app.config import Settings, get_settings
@@ -44,11 +45,25 @@ REQUEST_LATENCY = Histogram(
 )
 
 
-def get_lxd_adapter(settings: Settings = Depends(get_settings)) -> LXDAdapter:
+def get_lxd_adapter(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> LXDAdapter | DemoLXDAdapter:
+    if settings.cloudops_demo_mode:
+        if not hasattr(request.app.state, "demo_lxd"):
+            request.app.state.demo_lxd = DemoLXDAdapter(settings)
+        return request.app.state.demo_lxd
     return LXDAdapter(settings)
 
 
-def get_k8s_adapter(settings: Settings = Depends(get_settings)) -> KubernetesAdapter:
+def get_k8s_adapter(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> KubernetesAdapter | DemoKubernetesAdapter:
+    if settings.cloudops_demo_mode:
+        if not hasattr(request.app.state, "demo_k8s"):
+            request.app.state.demo_k8s = DemoKubernetesAdapter(settings)
+        return request.app.state.demo_k8s
     return KubernetesAdapter(settings)
 
 

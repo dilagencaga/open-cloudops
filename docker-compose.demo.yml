@@ -1,0 +1,44 @@
+# Standalone sandbox mode: runs Open CloudOps UI + API without requiring LXD or MicroK8s.
+# Usage:
+#   CLOUDOPS_API_TOKEN=your-local-token docker compose -f docker-compose.demo.yml up --build
+# Then open http://127.0.0.1:8080 in your browser.
+
+services:
+  open-cloudops-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: open-cloudops-backend-demo
+    environment:
+      APP_ENV: demo
+      CLOUDOPS_DEMO_MODE: "true"
+      CLOUDOPS_DEMO_MAX_DEPLOYMENTS: "15"
+      CLOUDOPS_API_TOKEN: ${CLOUDOPS_API_TOKEN:-open-cloudops-sandbox-token}
+      KUBE_NAMESPACE: cloudops-demo
+      CLOUDOPS_ALLOWED_IMAGES: nginx:1.27.3-alpine,nginx:1.27-alpine,hashicorp/http-echo:1.0.0
+      CLOUDOPS_MAX_REPLICAS: "5"
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  open-cloudops-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: open-cloudops-frontend-demo
+    depends_on:
+      open-cloudops-backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    security_opt:
+      - no-new-privileges:true

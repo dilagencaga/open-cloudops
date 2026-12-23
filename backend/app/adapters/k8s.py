@@ -4,6 +4,11 @@ from typing import Any
 from kubernetes import client, config
 from kubernetes.client.exceptions import ApiException
 
+from app.adapters.validation import (
+    validate_create_params,
+    validate_scale_params,
+    validate_tail_lines,
+)
 from app.config import Settings
 from app.errors import (
     ConflictError,
@@ -146,14 +151,7 @@ class KubernetesAdapter:
     async def create_deployment(
         self, name: str, image: str, replicas: int
     ) -> DeploymentSummary:
-        if image not in self._settings.cloudops_allowed_images:
-            raise ValidationError(
-                f"Image '{image}' is not in the allowed image list"
-            )
-        if replicas < 1 or replicas > self._settings.cloudops_max_replicas:
-            raise ValidationError(
-                f"Replicas must be between 1 and {self._settings.cloudops_max_replicas}"
-            )
+        validate_create_params(self._settings, image, replicas)
 
         apps_v1, core_v1 = self._ensure_clients()
         container_port = 5678 if "http-echo" in image else 80
@@ -234,10 +232,7 @@ class KubernetesAdapter:
         return self._map_deployment(created)
 
     async def scale_deployment(self, name: str, replicas: int) -> DeploymentSummary:
-        if replicas < 0 or replicas > self._settings.cloudops_max_replicas:
-            raise ValidationError(
-                f"Replicas must be between 0 and {self._settings.cloudops_max_replicas}"
-            )
+        validate_scale_params(self._settings, replicas)
         apps_v1, _ = self._ensure_clients()
         await self._run(
             apps_v1.read_namespaced_deployment,
@@ -262,8 +257,7 @@ class KubernetesAdapter:
     async def get_deployment_logs(
         self, name: str, pod_name: str | None = None, tail_lines: int = 100
     ) -> dict[str, Any]:
-        if tail_lines < 1 or tail_lines > 500:
-            raise ValidationError("tail_lines must be between 1 and 500")
+        validate_tail_lines(tail_lines)
         apps_v1, core_v1 = self._ensure_clients()
         dep = await self._run(
             apps_v1.read_namespaced_deployment,

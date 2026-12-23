@@ -5,6 +5,12 @@ All notable changes to Open CloudOps will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-23
+### Added
+- Optional bounded `CLOUDOPS_DEMO_MODE=true` (defaults to `false`) with `docker-compose.demo.yml` for zero-dependency evaluation on macOS/Windows without LXD/MicroK8s, keeping Bearer auth, allowlists, log masking, and ownership guards active.
+- Idempotent single-command `infrastructure/bootstrap.sh` generating loopback-only LXD TLS certs, scoped `cloudops-demo` kubeconfig, and per-host random `CLOUDOPS_API_TOKEN`.
+- GHCR `:latest` and semver tag publishing in `.github/workflows/ci.yml` (`v0.1.1` chart alignment) and loopback port binding in Compose files.
+
 ## [0.1.0] - 2026-12-16
 ### Added
 - Reproducible Ubuntu 24.04 setup script (`infrastructure/setup-ubuntu.sh`) for LXD, MicroK8s, and Docker Engine.

@@ -1,4 +1,6 @@
-from app.config import Settings
+from fastapi.testclient import TestClient
+
+from app.config import Settings, get_settings
 from app.errors import (
     ConflictError,
     ForbiddenError,
@@ -6,6 +8,7 @@ from app.errors import (
     UpstreamUnavailableError,
     ValidationError,
 )
+from app.main import create_app
 from app.schemas import DeploymentSummary, InstanceSummary
 from app.security import mask_sensitive_text
 
@@ -317,3 +320,78 @@ def test_env_allowed_images_csv_and_request_id_propagation(monkeypatch, build_cl
     res = client.get("/healthz", headers={"X-Request-ID": "trace-abc-123"})
     assert res.status_code == 200
     assert res.headers["X-Request-ID"] == "trace-abc-123"
+
+
+def test_demo_mode_defaults_false_and_enforces_auth_and_boundaries():
+    default_settings = Settings(_env_file=None)
+    assert default_settings.cloudops_demo_mode is False
+
+    get_settings.cache_clear()
+    demo_settings = Settings(
+        _env_file=None,
+        cloudops_demo_mode=True,
+        cloudops_demo_max_deployments=3,
+        cloudops_api_token="demo-mode-token",
+    )
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: demo_settings
+    client = TestClient(app)
+
+    # Auth is still strictly enforced in demo mode
+    assert client.get("/api/v1/deployments").status_code == 401
+    headers = {"Authorization": "Bearer demo-mode-token"}
+
+    ready = client.get("/readyz")
+    assert ready.status_code == 200
+    assert ready.json() == {"status": "ready", "kubernetes": "ok", "lxd": "ok"}
+
+    instances = client.get("/api/v1/instances", headers=headers)
+    assert instances.status_code == 200
+    assert instances.json()["total"] == 2
+
+    # External workload cannot be deleted (403)
+    assert (
+        client.delete("/api/v1/deployments/system-probe", headers=headers).status_code
+        == 403
+    )
+
+    # Create within demo cap -> 201; exceeding cap (3 total) -> 409
+    created = client.post(
+        "/api/v1/deployments",
+        headers=headers,
+        json={"name": "sandbox-app", "image": "nginx:1.27.3-alpine", "replicas": 1},
+    )
+    assert created.status_code == 201
+
+    capped = client.post(
+        "/api/v1/deployments",
+        headers=headers,
+        json={"name": "extra-app", "image": "nginx:1.27.3-alpine", "replicas": 1},
+    )
+    assert capped.status_code == 409
+
+    # Logs are masked even in demo mode
+    logs = client.get("/api/v1/deployments/sandbox-app/logs", headers=headers)
+    assert logs.status_code == 200
+    assert "[REDACTED]" in logs.json()["logs"]
+    assert "demo-ephemeral-token-example" not in logs.json()["logs"]
+
+    # Rollback with only 1 revision -> 409; pre-seeded demo-nginx (rev 2) -> 200
+    assert (
+        client.post(
+            "/api/v1/deployments/sandbox-app/rollback", headers=headers
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            "/api/v1/deployments/demo-nginx/rollback", headers=headers
+        ).status_code
+        == 200
+    )
+
+    # Clean delete of created workload -> 204
+    assert (
+        client.delete("/api/v1/deployments/sandbox-app", headers=headers).status_code
+        == 204
+    )
